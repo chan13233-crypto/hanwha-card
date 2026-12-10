@@ -1,0 +1,1094 @@
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>한화생명금융서비스 모바일 명함 제작기</title>
+    <!-- Pretendard & Noto Sans KR 웹폰트 -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- html2canvas CDN (고해상도 JPG/PNG 저장용) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Pretendard Variable"', 'Pretendard', '"Noto Sans KR"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                        ci: ['"Noto Sans KR"', '"Pretendard Variable"', 'sans-serif'],
+                    },
+                    colors: {
+                        hanwha: {
+                            orange: '#F37321',
+                            mid: '#F69256',
+                            peach: '#FAB992',
+                            dark: '#D94E0F',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #F4F5F7;
+            color: #1F2937;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* 4종의 한화 오렌지 그라데이션 테마 */
+        .theme-sunset {
+            background: linear-gradient(145deg, #FF8C3B 0%, #F37321 50%, #D94E0F 100%);
+        }
+        .theme-amber {
+            background: linear-gradient(145deg, #FFA94D 0%, #F76B1C 52%, #C8430D 100%);
+        }
+        .theme-coral {
+            background: linear-gradient(145deg, #FF9A76 0%, #F37321 52%, #E2532F 100%);
+        }
+        .theme-copper {
+            background: linear-gradient(145deg, #E86A1E 0%, #C94912 54%, #8C2B08 100%);
+        }
+
+        /* 명함 내부 은은한 광택 메쉬 오버레이 */
+        .card-mesh-overlay {
+            background:
+                radial-gradient(circle at 14% 18%, rgba(255, 255, 255, 0.24) 0%, transparent 46%),
+                radial-gradient(circle at 86% 82%, rgba(255, 224, 180, 0.2) 0%, transparent 50%),
+                radial-gradient(circle at 88% 12%, rgba(255, 255, 255, 0.12) 0%, transparent 36%);
+        }
+
+        /* 글래스모피즘 정보 영역 */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            box-shadow: 0 8px 28px rgba(124, 45, 18, 0.14);
+        }
+
+        .glass-btn {
+            background: rgba(255, 255, 255, 0.18);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            transition: all 0.2s ease;
+        }
+        .glass-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-1px);
+        }
+        .glass-btn:active {
+            transform: translateY(0);
+        }
+
+        /* 공식 CI 로고타입 스타일 */
+        .ci-logotype {
+            font-family: "Noto Sans KR", "Pretendard Variable", sans-serif;
+            font-weight: 600;
+            letter-spacing: -0.04em;
+            line-height: 1;
+        }
+
+        /* 커스텀 로고 화이트 반전 필터 */
+        .logo-invert-white {
+            filter: brightness(0) invert(1);
+        }
+
+        /* 토스트 알림 애니메이션 */
+        @keyframes toastIn {
+            from { opacity: 0; transform: translate(-50%, 16px); }
+            to { opacity: 1; transform: translate(-50%, 0); }
+        }
+        .toast-show {
+            animation: toastIn 0.25s ease forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 토스트 알림 컨테이너 -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-3 rounded-full bg-gray-900/95 text-white text-sm font-medium shadow-2xl backdrop-blur-md flex items-center gap-2 whitespace-nowrap max-w-[92vw]">
+        <svg class="w-4 h-4 text-[#F37321] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path>
+        </svg>
+        <span id="toast-message" class="truncate">알림 메시지</span>
+    </div>
+
+    <!-- 상단 네비게이션 (에디터 모드 전용) -->
+    <header id="editor-header" class="bg-white/95 backdrop-blur-md border-b border-gray-200 sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <!-- 정밀 트라이서클 미니 로고 -->
+                <svg id="header-tricircle" class="w-8 h-8 shrink-0" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg"></svg>
+                <div class="truncate">
+                    <h1 class="ci-logotype text-[15px] sm:text-lg text-[#1A1A1A] truncate">한화생명금융서비스</h1>
+                    <p class="text-[11px] text-gray-500 font-medium mt-0.5">모바일 명함 제작기</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button id="btn-share-maker" type="button" class="px-2.5 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#F37321] bg-orange-50 hover:bg-orange-100 rounded-xl transition flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path>
+                    </svg>
+                    <span class="hidden sm:inline">동료에게 제작기 공유</span>
+                    <span class="sm:hidden">제작기 공유</span>
+                </button>
+                <button id="btn-preview-mode" type="button" class="px-2.5 sm:px-3.5 py-2 text-xs sm:text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                    </svg>
+                    <span class="hidden sm:inline">고객 화면 미리보기</span>
+                    <span class="sm:hidden">미리보기</span>
+                </button>
+                <button id="btn-reset" type="button" class="px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl transition flex items-center gap-1" title="기본값으로 초기화">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                    </svg>
+                    <span class="hidden md:inline">초기화</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 영역 -->
+    <main id="main-container" class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-9">
+        <div id="layout-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+            <!-- 좌측: 입력 및 디자인 설정 패널 (에디터 모드) -->
+            <section id="editor-panel" class="lg:col-span-6 space-y-5">
+
+                <!-- 1. 로고 스타일 & 그라데이션 테마 설정 -->
+                <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-gray-200/80 space-y-5">
+                    <!-- 로고 표현 스타일 3종 -->
+                    <div>
+                        <h2 class="text-sm font-bold text-gray-900 mb-3 flex items-center gap-2">
+                            <span class="w-1.5 h-4 rounded-full bg-[#F37321]"></span>
+                            한화생명금융서비스 CI 로고 스타일
+                        </h2>
+                        <div class="grid grid-cols-3 gap-2.5" id="logo-style-selector">
+                            <button type="button" data-logo-style="badge" class="logo-style-option flex flex-col items-center gap-1.5 p-2.5 rounded-xl border-2 border-[#F37321] bg-orange-50/50 transition text-center">
+                                <div class="w-full h-9 rounded-lg theme-sunset flex items-center justify-center p-1.5">
+                                    <div class="w-full h-full bg-white/95 rounded-md flex items-center justify-center gap-1 px-1 shadow-sm">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-[#F37321] shrink-0"></span>
+                                        <span class="text-[9px] font-bold text-[#1A1A1A] truncate">공식 배지</span>
+                                    </div>
+                                </div>
+                                <span class="text-xs font-semibold text-gray-800">공식 컬러 배지</span>
+                            </button>
+                            <button type="button" data-logo-style="twotone" class="logo-style-option flex flex-col items-center gap-1.5 p-2.5 rounded-xl border-2 border-transparent hover:border-gray-200 transition text-center">
+                                <div class="w-full h-9 rounded-lg overflow-hidden border border-gray-200 flex flex-col">
+                                    <div class="h-4 bg-white flex items-center justify-center gap-1">
+                                        <span class="w-2 h-2 rounded-full bg-[#F37321]"></span>
+                                        <span class="w-6 h-1 rounded bg-gray-800"></span>
+                                    </div>
+                                    <div class="flex-1 theme-sunset"></div>
+                                </div>
+                                <span class="text-xs font-medium text-gray-600">투톤 프리미엄</span>
+                            </button>
+                            <button type="button" data-logo-style="reverse" class="logo-style-option flex flex-col items-center gap-1.5 p-2.5 rounded-xl border-2 border-transparent hover:border-gray-200 transition text-center">
+                                <div class="w-full h-9 rounded-lg theme-sunset flex items-center justify-center gap-1 px-1.5">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-white shrink-0"></span>
+                                    <span class="text-[9px] font-bold text-white truncate">화이트</span>
+                                </div>
+                                <span class="text-xs font-medium text-gray-600">화이트 리버스</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 그라데이션 테마 4종 -->
+                    <div class="pt-4 border-t border-gray-100">
+                        <h2 class="text-sm font-bold text-gray-900 mb-3 flex items-center gap-2">
+                            <span class="w-1.5 h-4 rounded-full bg-[#F37321]"></span>
+                            오렌지 그라데이션 테마
+                        </h2>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5" id="theme-selector">
+                            <button type="button" data-theme="theme-sunset" class="theme-option flex flex-col items-center gap-1.5 p-2 rounded-xl border-2 border-[#F37321] bg-orange-50/40 transition">
+                                <div class="w-full h-8 rounded-lg theme-sunset shadow-inner"></div>
+                                <span class="text-[11px] font-semibold text-gray-800">한화 선셋</span>
+                            </button>
+                            <button type="button" data-theme="theme-amber" class="theme-option flex flex-col items-center gap-1.5 p-2 rounded-xl border-2 border-transparent hover:border-gray-200 transition">
+                                <div class="w-full h-8 rounded-lg theme-amber shadow-inner"></div>
+                                <span class="text-[11px] font-medium text-gray-600">웜 엠버</span>
+                            </button>
+                            <button type="button" data-theme="theme-coral" class="theme-option flex flex-col items-center gap-1.5 p-2 rounded-xl border-2 border-transparent hover:border-gray-200 transition">
+                                <div class="w-full h-8 rounded-lg theme-coral shadow-inner"></div>
+                                <span class="text-[11px] font-medium text-gray-600">코랄 피치</span>
+                            </button>
+                            <button type="button" data-theme="theme-copper" class="theme-option flex flex-col items-center gap-1.5 p-2 rounded-xl border-2 border-transparent hover:border-gray-200 transition">
+                                <div class="w-full h-8 rounded-lg theme-copper shadow-inner"></div>
+                                <span class="text-[11px] font-medium text-gray-600">딥 코퍼</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 커스텀 공식 로고 이미지 직접 교체 (접이식) -->
+                    <details class="pt-4 border-t border-gray-100 group">
+                        <summary class="flex items-center justify-between cursor-pointer list-none text-xs font-semibold text-gray-700 hover:text-[#F37321] transition">
+                            <span class="flex items-center gap-1.5">
+                                <svg class="w-4 h-4 text-gray-400 group-open:text-[#F37321]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                                </svg>
+                                공식 로고 이미지 직접 교체 (선택)
+                            </span>
+                            <svg class="w-4 h-4 text-gray-400 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </summary>
+                        <div class="mt-3 space-y-3 bg-gray-50/80 rounded-xl p-3.5 border border-gray-100">
+                            <div class="flex items-center justify-between gap-2 text-[11px] text-gray-500">
+                                <span>공식 PNG/SVG 파일이 있다면 직접 올려 교체할 수 있습니다.</span>
+                                <a href="https://www.hanwhalifefs.com/company/ci" target="_blank" rel="noopener noreferrer" class="text-[#F37321] hover:underline font-semibold shrink-0">공식 CI 페이지 ↗</a>
+                            </div>
+                            <label class="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl border border-dashed border-gray-300 bg-white hover:border-[#F37321] hover:bg-orange-50/30 cursor-pointer transition text-xs font-medium text-gray-600">
+                                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                                </svg>
+                                <span id="logo-upload-label" class="truncate">PNG / SVG / JPG 로고 파일 선택</span>
+                                <input id="input-logo" type="file" accept="image/png, image/svg+xml, image/jpeg, image/webp" class="hidden">
+                            </label>
+
+                            <!-- 커스텀 로고 세부 컨트롤 (업로드 시 활성화) -->
+                            <div id="custom-logo-controls" class="hidden space-y-3 pt-2 border-t border-gray-200/70">
+                                <div class="flex items-center justify-between gap-3">
+                                    <label for="input-logo-height" class="text-xs font-medium text-gray-700 shrink-0">로고 높이 (<span id="logo-height-val">36</span>px)</label>
+                                    <input id="input-logo-height" type="range" min="22" max="60" value="36" class="w-full accent-[#F37321] cursor-pointer">
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-medium text-gray-700">
+                                        <input id="input-logo-invert" type="checkbox" class="rounded text-[#F37321] focus:ring-[#F37321] w-4 h-4">
+                                        <span>화이트 반전 (주황 배경용)</span>
+                                    </label>
+                                    <button id="btn-reset-logo" type="button" class="text-xs font-semibold text-[#F37321] hover:underline">기본 SVG로 복원</button>
+                                </div>
+                            </div>
+                        </div>
+                    </details>
+                </div>
+
+                <!-- 2. 명함 정보 입력 폼 (7개 필수 항목) -->
+                <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-gray-200/80">
+                    <h2 class="text-sm font-bold text-gray-900 mb-4 flex items-center gap-2">
+                        <span class="w-1.5 h-4 rounded-full bg-[#F37321]"></span>
+                        명함 정보 입력 (7개 항목)
+                    </h2>
+
+                    <form id="card-form" class="space-y-4" onsubmit="return false;">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- 1. 이름 -->
+                            <div>
+                                <label for="input-name" class="block text-xs font-semibold text-gray-700 mb-1.5">1. 이름</label>
+                                <input type="text" id="input-name" placeholder="예: 김한화" maxlength="20"
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#F37321]/30 focus:border-[#F37321] transition">
+                            </div>
+                            <!-- 2. 영문명 -->
+                            <div>
+                                <label for="input-engName" class="block text-xs font-semibold text-gray-700 mb-1.5">2. 영문명</label>
+                                <input type="text" id="input-engName" placeholder="예: Han-Hwa Kim" maxlength="40"
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#F37321]/30 focus:border-[#F37321] transition">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- 3. 연락처 -->
+                            <div>
+                                <label for="input-phone" class="block text-xs font-semibold text-gray-700 mb-1.5">3. 연락처</label>
+                                <input type="tel" id="input-phone" placeholder="예: 010-1234-5678" maxlength="14"
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#F37321]/30 focus:border-[#F37321] transition">
+                            </div>
+                            <!-- 4. 직책 -->
+                            <div>
+                                <label for="input-title" class="block text-xs font-semibold text-gray-700 mb-1.5">4. 직책</label>
+                                <input type="text" id="input-title" placeholder="예: FP / 지점장" maxlength="30"
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#F37321]/30 focus:border-[#F37321] transition">
+                            </div>
+                        </div>
+
+                        <!-- 5. 회사주소 -->
+                        <div>
+                            <label for="input-address" class="block text-xs font-semibold text-gray-700 mb-1.5">5. 회사주소</label>
+                            <input type="text" id="input-address" placeholder="예: 서울특별시 영등포구 63로 50, 63한화생명빌딩" maxlength="100"
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#F37321]/30 focus:border-[#F37321] transition">
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- 6. 이메일 -->
+                            <div>
+                                <label for="input-email" class="block text-xs font-semibold text-gray-700 mb-1.5">6. 이메일</label>
+                                <input type="email" id="input-email" placeholder="예: hanhwa@hanwhalife.com" maxlength="60"
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#F37321]/30 focus:border-[#F37321] transition">
+                            </div>
+                            <!-- 7. 모바일팩스 -->
+                            <div>
+                                <label for="input-fax" class="block text-xs font-semibold text-gray-700 mb-1.5">7. 모바일팩스</label>
+                                <input type="tel" id="input-fax" placeholder="예: 0504-1234-5678" maxlength="15"
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#F37321]/30 focus:border-[#F37321] transition">
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- 우측: 실시간 모바일 명함 미리보기 & 저장/공유 영역 -->
+            <section id="preview-panel" class="lg:col-span-6 flex flex-col items-center lg:sticky lg:top-24">
+                <div class="w-full max-w-[384px] mx-auto">
+
+                    <!-- 모바일 명함 본체 (캡처 대상) -->
+                    <div id="business-card" class="theme-sunset relative w-full rounded-[28px] overflow-hidden shadow-[0_22px_52px_-12px_rgba(243,115,33,0.45)] text-white select-none flex flex-col min-h-[600px]">
+                        <!-- 은은한 빛 번짐 메쉬 오버레이 -->
+                        <div class="card-mesh-overlay absolute inset-0 pointer-events-none z-0"></div>
+
+                        <!-- 배경 우측 하단 정밀 트라이서클 워터마크 -->
+                        <div class="absolute -right-12 -bottom-12 w-72 h-72 opacity-[0.09] pointer-events-none z-0">
+                            <svg id="watermark-tricircle" class="w-full h-full" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg"></svg>
+                        </div>
+
+                        <!-- 상단 CI 로고 헤더 영역 (스타일에 따라 클래스 동적 변경) -->
+                        <div id="card-logo-header" class="relative z-10 px-6 pt-6 pb-2 transition-all duration-200">
+                            <!-- 로고 컨테이너 (배지 스타일일 때 흰색 필 적용) -->
+                            <div id="card-logo-inner" class="inline-flex items-center gap-2.5 bg-white/95 px-4 py-2.5 rounded-2xl shadow-sm border border-white/60">
+                                <!-- 기본 정밀 SVG CI 로고 -->
+                                <div id="default-logo-box" class="flex items-center gap-2.5">
+                                    <svg id="card-tricircle" class="w-8 h-8 shrink-0" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg"></svg>
+                                    <span id="card-logotype" class="ci-logotype text-[17px] text-[#1A1A1A] whitespace-nowrap">한화생명금융서비스</span>
+                                </div>
+                                <!-- 커스텀 업로드 로고 -->
+                                <div id="custom-logo-box" class="hidden flex items-center">
+                                    <img id="custom-logo-img" src="" alt="한화생명금융서비스 로고" style="height: 36px;" class="w-auto max-w-[230px] object-contain">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 명함 메인 바디 컨텐츠 -->
+                        <div id="card-main-body" class="relative z-10 px-6 pb-6 pt-5 flex-1 flex flex-col justify-between">
+                            <!-- 중단: 직책, 이름, 영문명 -->
+                            <div class="mt-2 mb-6">
+                                <div class="inline-flex items-center px-3 py-1 rounded-full bg-white/20 backdrop-blur-sm border border-white/25 text-xs font-semibold tracking-wide text-white mb-3">
+                                    <span id="preview-title">FP / 팀장</span>
+                                </div>
+                                <h2 id="preview-name" class="text-[32px] sm:text-[34px] font-extrabold tracking-tight text-white leading-tight drop-shadow-sm">
+                                    김한화
+                                </h2>
+                                <p id="preview-engName" class="text-sm font-medium tracking-wide text-white/85 mt-1">
+                                    Han-Hwa Kim
+                                </p>
+                            </div>
+
+                            <!-- 하단 정보 영역: 글래스모피즘 패널 -->
+                            <div>
+                                <div class="glass-panel rounded-2xl p-4 space-y-3 text-white">
+                                    <!-- 연락처 -->
+                                    <div data-copy-target="phone" class="copy-item flex items-center gap-3 cursor-pointer rounded-lg p-1 -m-1 hover:bg-white/10 transition" title="클릭하여 복사">
+                                        <div class="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                                            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
+                                            </svg>
+                                        </div>
+                                        <div class="min-w-0 flex-1">
+                                            <p class="text-[10px] text-white/75 font-medium leading-none mb-0.5 tracking-wider">MOBILE</p>
+                                            <p id="preview-phone" class="text-sm font-semibold tracking-wide truncate">010-1234-5678</p>
+                                        </div>
+                                    </div>
+
+                                    <!-- 모바일팩스 -->
+                                    <div data-copy-target="fax" class="copy-item flex items-center gap-3 cursor-pointer rounded-lg p-1 -m-1 hover:bg-white/10 transition" title="클릭하여 복사">
+                                        <div class="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                                            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+                                            </svg>
+                                        </div>
+                                        <div class="min-w-0 flex-1">
+                                            <p class="text-[10px] text-white/75 font-medium leading-none mb-0.5 tracking-wider">MOBILE FAX</p>
+                                            <p id="preview-fax" class="text-sm font-semibold tracking-wide truncate">0504-1234-5678</p>
+                                        </div>
+                                    </div>
+
+                                    <!-- 이메일 -->
+                                    <div data-copy-target="email" class="copy-item flex items-center gap-3 cursor-pointer rounded-lg p-1 -m-1 hover:bg-white/10 transition" title="클릭하여 복사">
+                                        <div class="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                                            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                                            </svg>
+                                        </div>
+                                        <div class="min-w-0 flex-1">
+                                            <p class="text-[10px] text-white/75 font-medium leading-none mb-0.5 tracking-wider">E-MAIL</p>
+                                            <p id="preview-email" class="text-sm font-semibold truncate">hanhwa@hanwhalife.com</p>
+                                        </div>
+                                    </div>
+
+                                    <!-- 회사주소 -->
+                                    <div data-copy-target="address" class="copy-item flex items-start gap-3 cursor-pointer rounded-lg p-1 -m-1 hover:bg-white/10 transition" title="클릭하여 복사">
+                                        <div class="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0 mt-0.5">
+                                            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                            </svg>
+                                        </div>
+                                        <div class="min-w-0 flex-1">
+                                            <p class="text-[10px] text-white/75 font-medium leading-none mb-0.5 tracking-wider">OFFICE</p>
+                                            <p id="preview-address" class="text-xs sm:text-[13px] font-medium leading-snug break-keep">서울특별시 영등포구 63로 50, 63한화생명빌딩</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 원터치 액션 바 (전화, 문자, 이메일, 연락처 저장) -->
+                                <div class="grid grid-cols-4 gap-2 mt-4">
+                                    <a id="action-call" href="tel:010-1234-5678" class="glass-btn rounded-xl py-2.5 flex flex-col items-center justify-center gap-1 text-white">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
+                                        </svg>
+                                        <span class="text-[11px] font-semibold">전화</span>
+                                    </a>
+                                    <a id="action-sms" href="sms:010-1234-5678" class="glass-btn rounded-xl py-2.5 flex flex-col items-center justify-center gap-1 text-white">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path>
+                                        </svg>
+                                        <span class="text-[11px] font-semibold">문자</span>
+                                    </a>
+                                    <a id="action-email" href="mailto:hanhwa@hanwhalife.com" class="glass-btn rounded-xl py-2.5 flex flex-col items-center justify-center gap-1 text-white">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                                        </svg>
+                                        <span class="text-[11px] font-semibold">이메일</span>
+                                    </a>
+                                    <button id="action-vcf" type="button" class="glass-btn rounded-xl py-2.5 flex flex-col items-center justify-center gap-1 text-white">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"></path>
+                                        </svg>
+                                        <span class="text-[11px] font-semibold">연락처</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <p class="text-center text-xs text-gray-400 mt-3">
+                        명함의 연락처·이메일·주소를 누르면 클립보드에 복사됩니다.
+                    </p>
+
+                    <!-- 저장 및 공유 버튼 4종 -->
+                    <div class="mt-4 grid grid-cols-2 gap-2.5">
+                        <button id="btn-save-jpg" type="button" class="py-3 px-4 rounded-xl bg-[#F37321] hover:bg-[#D94E0F] text-white font-semibold text-sm shadow-md shadow-orange-500/20 transition flex items-center justify-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                            </svg>
+                            JPG로 저장
+                        </button>
+                        <button id="btn-save-png" type="button" class="py-3 px-4 rounded-xl bg-orange-500/90 hover:bg-orange-600 text-white font-semibold text-sm shadow-md shadow-orange-500/15 transition flex items-center justify-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                            </svg>
+                            PNG로 저장
+                        </button>
+                        <button id="btn-copy-link" type="button" class="py-3 px-4 rounded-xl bg-gray-900 hover:bg-gray-800 text-white font-semibold text-sm shadow-md transition flex items-center justify-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path>
+                            </svg>
+                            내 명함 링크 복사
+                        </button>
+                        <button id="btn-save-vcf" type="button" class="py-3 px-4 rounded-xl bg-white hover:bg-gray-50 text-gray-800 font-semibold text-sm border border-gray-200 shadow-sm transition flex items-center justify-center gap-1.5">
+                            <svg class="w-4 h-4 text-[#F37321]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"></path>
+                            </svg>
+                            연락처(.vcf) 저장
+                        </button>
+                    </div>
+
+                    <!-- 고객 보기 모드 전용 하단 전환 버튼 -->
+                    <div id="viewer-footer" class="hidden mt-6 text-center">
+                        <button id="btn-switch-editor" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gray-200/80 hover:bg-gray-200 text-gray-700 text-xs font-semibold transition">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                            </svg>
+                            나도 명함 만들기 (임직원용)
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // =========================================================
+            // 1. 정밀 가변 두께 한화 트라이서클(TriCircle) SVG 경로 생성기
+            //    (순수 compound path fill-rule="evenodd" -> html2canvas 완벽 호환)
+            // =========================================================
+            function buildEllipseRingPath(outer, inner) {
+                const ellipseSubpath = (cx, cy, rx, ry, rotDeg, sweep) => {
+                    const rad = (rotDeg * Math.PI) / 180;
+                    const dx = rx * Math.cos(rad);
+                    const dy = rx * Math.sin(rad);
+                    const x1 = (cx + dx).toFixed(2);
+                    const y1 = (cy + dy).toFixed(2);
+                    const x2 = (cx - dx).toFixed(2);
+                    const y2 = (cy - dy).toFixed(2);
+                    return `M ${x1} ${y1} A ${rx} ${ry} ${rotDeg} 0 ${sweep} ${x2} ${y2} A ${rx} ${ry} ${rotDeg} 0 ${sweep} ${x1} ${y1} Z`;
+                };
+                // 외곽 타원(시계방향 1) + 내부 오프셋 타원(반시계방향 0) 조합
+                return `${ellipseSubpath(outer.cx, outer.cy, outer.rx, outer.ry, outer.rot, 1)} ${ellipseSubpath(inner.cx, inner.cy, inner.rx, inner.ry, inner.rot, 0)}`;
+            }
+
+            // 공식 트라이서클 3개 링 좌표 (viewBox 0 0 180 180)
+            const TRICIRCLE_RINGS = [
+                // Ring 3 (우측 중단, 가장 밝은 피치 오렌지 - 맨 아래 레이어)
+                {
+                    d: buildEllipseRingPath(
+                        { cx: 112, cy: 102, rx: 51, ry: 40, rot: 10 },
+                        { cx: 109, cy: 98, rx: 44, ry: 34, rot: 10 }
+                    ),
+                    colorOfficial: '#FAB992',
+                    colorWhite: 'rgba(255, 255, 255, 0.48)'
+                },
+                // Ring 2 (하단 중앙, 중간 오렌지 - 중간 레이어)
+                {
+                    d: buildEllipseRingPath(
+                        { cx: 96, cy: 121, rx: 41, ry: 43, rot: 8 },
+                        { cx: 95, cy: 116, rx: 36, ry: 36, rot: 8 }
+                    ),
+                    colorOfficial: '#F69256',
+                    colorWhite: 'rgba(255, 255, 255, 0.74)'
+                },
+                // Ring 1 (좌측 상단 메인, 한화 시그니처 오렌지 - 최상단 레이어)
+                {
+                    d: buildEllipseRingPath(
+                        { cx: 79, cy: 80, rx: 68, ry: 49, rot: -34 },
+                        { cx: 81, cy: 79, rx: 55, ry: 43, rot: -32 }
+                    ),
+                    colorOfficial: '#F37321',
+                    colorWhite: '#FFFFFF'
+                }
+            ];
+
+            function renderTriCircleSVG(svgEl, mode) {
+                if (!svgEl) return;
+                svgEl.innerHTML = TRICIRCLE_RINGS.map(ring => {
+                    const fill = mode === 'white' ? ring.colorWhite : ring.colorOfficial;
+                    return `<path d="${ring.d}" fill="${fill}" fill-rule="evenodd" />`;
+                }).join('');
+            }
+
+            // =========================================================
+            // 2. 상태 및 DOM 참조
+            // =========================================================
+            const DEFAULT_DATA = {
+                name: '김한화',
+                engName: 'Han-Hwa Kim',
+                phone: '010-1234-5678',
+                title: 'FP / 팀장',
+                address: '서울특별시 영등포구 63로 50, 63한화생명빌딩',
+                email: 'hanhwa@hanwhalife.com',
+                fax: '0504-1234-5678',
+                theme: 'theme-sunset',
+                logoStyle: 'badge' // 'badge' | 'twotone' | 'reverse'
+            };
+
+            const STORAGE_KEY = 'hanwha_mobile_card_v3';
+            let cardData = { ...DEFAULT_DATA };
+            let toastTimer = null;
+
+            const els = {
+                editorHeader: document.getElementById('editor-header'),
+                editorPanel: document.getElementById('editor-panel'),
+                previewPanel: document.getElementById('preview-panel'),
+                layoutGrid: document.getElementById('layout-grid'),
+                viewerFooter: document.getElementById('viewer-footer'),
+                businessCard: document.getElementById('business-card'),
+                cardLogoHeader: document.getElementById('card-logo-header'),
+                cardLogoInner: document.getElementById('card-logo-inner'),
+                cardLogotype: document.getElementById('card-logotype'),
+                cardTriCircle: document.getElementById('card-tricircle'),
+                headerTriCircle: document.getElementById('header-tricircle'),
+                watermarkTriCircle: document.getElementById('watermark-tricircle'),
+                toast: document.getElementById('toast'),
+                toastMessage: document.getElementById('toast-message'),
+                inputs: {
+                    name: document.getElementById('input-name'),
+                    engName: document.getElementById('input-engName'),
+                    phone: document.getElementById('input-phone'),
+                    title: document.getElementById('input-title'),
+                    address: document.getElementById('input-address'),
+                    email: document.getElementById('input-email'),
+                    fax: document.getElementById('input-fax')
+                },
+                previews: {
+                    name: document.getElementById('preview-name'),
+                    engName: document.getElementById('preview-engName'),
+                    phone: document.getElementById('preview-phone'),
+                    title: document.getElementById('preview-title'),
+                    address: document.getElementById('preview-address'),
+                    email: document.getElementById('preview-email'),
+                    fax: document.getElementById('preview-fax')
+                },
+                actionCall: document.getElementById('action-call'),
+                actionSms: document.getElementById('action-sms'),
+                actionEmail: document.getElementById('action-email'),
+                actionVcf: document.getElementById('action-vcf'),
+                btnShareMaker: document.getElementById('btn-share-maker'),
+                btnPreviewMode: document.getElementById('btn-preview-mode'),
+                btnReset: document.getElementById('btn-reset'),
+                btnSaveJpg: document.getElementById('btn-save-jpg'),
+                btnSavePng: document.getElementById('btn-save-png'),
+                btnCopyLink: document.getElementById('btn-copy-link'),
+                btnSaveVcf: document.getElementById('btn-save-vcf'),
+                btnSwitchEditor: document.getElementById('btn-switch-editor'),
+                inputLogo: document.getElementById('input-logo'),
+                customLogoControls: document.getElementById('custom-logo-controls'),
+                inputLogoHeight: document.getElementById('input-logo-height'),
+                logoHeightVal: document.getElementById('logo-height-val'),
+                inputLogoInvert: document.getElementById('input-logo-invert'),
+                btnResetLogo: document.getElementById('btn-reset-logo'),
+                logoUploadLabel: document.getElementById('logo-upload-label'),
+                defaultLogoBox: document.getElementById('default-logo-box'),
+                customLogoBox: document.getElementById('custom-logo-box'),
+                customLogoImg: document.getElementById('custom-logo-img'),
+                themeOptions: document.querySelectorAll('.theme-option'),
+                logoStyleOptions: document.querySelectorAll('.logo-style-option')
+            };
+
+            // =========================================================
+            // 3. 유틸리티 함수
+            // =========================================================
+            function showToast(msg) {
+                els.toastMessage.textContent = msg;
+                els.toast.classList.remove('hidden');
+                els.toast.classList.add('toast-show');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    els.toast.classList.add('hidden');
+                    els.toast.classList.remove('toast-show');
+                }, 2500);
+            }
+
+            function formatPhoneNumber(value) {
+                const nums = value.replace(/[^0-9]/g, '');
+                if (nums.startsWith('02')) {
+                    if (nums.length <= 2) return nums;
+                    if (nums.length <= 5) return `${nums.slice(0, 2)}-${nums.slice(2)}`;
+                    if (nums.length <= 9) return `${nums.slice(0, 2)}-${nums.slice(2, 5)}-${nums.slice(5)}`;
+                    return `${nums.slice(0, 2)}-${nums.slice(2, 6)}-${nums.slice(6, 10)}`;
+                } else if (nums.startsWith('050')) {
+                    if (nums.length <= 4) return nums;
+                    if (nums.length <= 8) return `${nums.slice(0, 4)}-${nums.slice(4)}`;
+                    return `${nums.slice(0, 4)}-${nums.slice(4, 8)}-${nums.slice(8, 12)}`;
+                } else {
+                    if (nums.length <= 3) return nums;
+                    if (nums.length <= 7) return `${nums.slice(0, 3)}-${nums.slice(3)}`;
+                    return `${nums.slice(0, 3)}-${nums.slice(3, 7)}-${nums.slice(7, 11)}`;
+                }
+            }
+
+            function encodeCardData(obj) {
+                try {
+                    const json = JSON.stringify(obj);
+                    const bytes = new TextEncoder().encode(json);
+                    let binary = '';
+                    bytes.forEach(b => binary += String.fromCharCode(b));
+                    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+                } catch (e) {
+                    console.error('인코딩 오류:', e);
+                    return '';
+                }
+            }
+
+            function decodeCardData(str) {
+                try {
+                    let base64 = str.replace(/-/g, '+').replace(/_/g, '/');
+                    while (base64.length % 4) base64 += '=';
+                    const binary = atob(base64);
+                    const bytes = new Uint8Array(binary.length);
+                    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                    const json = new TextDecoder().decode(bytes);
+                    return JSON.parse(json);
+                } catch (e) {
+                    console.error('디코딩 오류:', e);
+                    return null;
+                }
+            }
+
+            function copyToClipboard(text, successMsg) {
+                try {
+                    const textarea = document.createElement('textarea');
+                    textarea.value = text;
+                    textarea.style.position = 'fixed';
+                    textarea.style.opacity = '0';
+                    document.body.appendChild(textarea);
+                    textarea.focus();
+                    textarea.select();
+                    const ok = document.execCommand('copy');
+                    document.body.removeChild(textarea);
+                    if (오케이) {
+                        showToast(successMsg || '클립보드에 복사되었습니다.');
+                    } else {
+                        showToast('복사에 실패했습니다. 직접 선택해 복사해 주세요.');
+                    }
+                } catch (err) {
+                    showToast('복사 중 오류가 발생했습니다.');
+                }
+            }
+
+            // =========================================================
+            // 4. 로고 스타일 및 전체 렌더링
+            // =========================================================
+            function applyLogoStyle(style) {
+                const header = els.cardLogoHeader;
+                const inner = els.cardLogoInner;
+                const logotype = els.cardLogotype;
+
+                // 초기화
+                header.className = 'relative z-10 transition-all duration-200';
+                inner.className = 'inline-flex items-center gap-2.5 transition-all duration-200';
+
+                if (style === 'twotone') {
+                    // 투톤 프리미엄: 상단 순백색 헤더 존 + 공식 3색 로고
+                    header.classList.add('bg-white', 'px-6', 'py-4', 'border-b', 'border-orange-100/80', 'shadow-sm');
+                    logotype.className = 'ci-logotype text-[17px] text-[#1A1A1A] whitespace-nowrap';
+                    renderTriCircleSVG(els.cardTriCircle, 'official');
+                } else if (style === 'reverse') {
+                    // 화이트 리버스: 주황 그라데이션 위 순백색 3단계 투명도 심볼 + 화이트 로고타입
+                    header.classList.add('px-6', 'pt-6', 'pb-1');
+                    logotype.className = 'ci-logotype text-[17px] text-white whitespace-nowrap drop-shadow-sm';
+                    renderTriCircleSVG(els.cardTriCircle, 'white');
+                } else {
+                    // 공식 컬러 배지 (기본): 흰색 프로스트 배지 안에 공식 3색 심볼 + 다크 차콜 로고타입
+                    header.classList.add('px-6', 'pt-6', 'pb-1');
+                    inner.classList.add('bg-white/95', 'px-4', 'py-2.5', 'rounded-2xl', 'shadow-sm', 'border', 'border-white/70');
+                    logotype.className = 'ci-logotype text-[17px] text-[#1A1A1A] whitespace-nowrap';
+                    renderTriCircleSVG(els.cardTriCircle, 'official');
+                }
+
+                // 선택 버튼 UI 동기화
+                els.logoStyleOptions.forEach(btn => {
+                    const active = btn.dataset.logoStyle === style;
+                    btn.classList.toggle('border-[#F37321]', active);
+                    btn.classList.toggle('bg-orange-50/50', active);
+                    btn.classList.toggle('border-transparent', !active);
+                });
+            }
+
+            function renderAll() {
+                els.previews.name.textContent = cardData.name || '이름 미입력';
+                els.previews.engName.textContent = cardData.engName || '';
+                els.previews.title.textContent = cardData.title || '직책';
+                els.previews.phone.textContent = cardData.phone || '-';
+                els.previews.fax.textContent = cardData.fax || '-';
+                els.previews.email.textContent = cardData.email || '-';
+                els.previews.address.textContent = cardData.address || '-';
+
+                const cleanPhone = (cardData.phone || '').replace(/[^0-9+]/g, '');
+                els.actionCall.href = cleanPhone ? `tel:${cleanPhone}` : '#';
+                els.actionSms.href = cleanPhone ? `sms:${cleanPhone}` : '#';
+                els.actionEmail.href = cardData.email ? `mailto:${cardData.email}` : '#';
+
+                // 테마 적용
+                const themes = ['theme-sunset', 'theme-amber', 'theme-coral', 'theme-copper'];
+                els.businessCard.classList.remove(...themes);
+                els.businessCard.classList.add(themes.includes(cardData.theme) ? cardData.theme : 'theme-sunset');
+
+                els.themeOptions.forEach(btn => {
+                    const active = btn.dataset.theme === cardData.theme;
+                    btn.classList.toggle('border-[#F37321]', active);
+                    btn.classList.toggle('bg-orange-50/40', active);
+                    btn.classList.toggle('border-transparent', !active);
+                });
+
+                // 로고 스타일 적용
+                applyLogoStyle(cardData.logoStyle || 'badge');
+
+                // 입력 폼 값 동기화
+                Object.keys(els.inputs).forEach(key => {
+                    if (els.inputs[key] && els.inputs[key].value !== (cardData[key] || '')) {
+                        els.inputs[key].value = cardData[key] || '';
+                    }
+                });
+            }
+
+            function saveToStorage() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(cardData));
+                } catch (e) {
+                    // 무시
+                }
+            }
+
+            function setViewerMode(isViewer) {
+                if (isViewer) {
+                    els.editorHeader.classList.add('hidden');
+                    els.editorPanel.classList.add('hidden');
+                    els.viewerFooter.classList.remove('hidden');
+                    els.layoutGrid.classList.remove('lg:grid-cols-12');
+                    els.layoutGrid.classList.add('grid-cols-1');
+                    els.previewPanel.classList.remove('lg:col-span-6', 'lg:sticky', 'lg:top-24');
+                    els.previewPanel.classList.add('col-span-1', 'py-4');
+                } else {
+                    els.editorHeader.classList.remove('hidden');
+                    els.editorPanel.classList.remove('hidden');
+                    els.viewerFooter.classList.add('hidden');
+                    els.layoutGrid.classList.add('lg:grid-cols-12');
+                    els.layoutGrid.classList.remove('grid-cols-1');
+                    els.previewPanel.classList.add('lg:col-span-6', 'lg:sticky', 'lg:top-24');
+                    els.previewPanel.classList.remove('col-span-1', 'py-4');
+                }
+            }
+
+            // =========================================================
+            // 5. 내보내기 (vCard, JPG, PNG, 공유 링크)
+            // =========================================================
+            function downloadVCard() {
+                try {
+                    const vcardLines = [
+                        'BEGIN:VCARD',
+                        'VERSION:3.0',
+                        `FN;CHARSET=UTF-8:${cardData.name || '한화생명금융서비스'}`,
+                        `N;CHARSET=UTF-8:${cardData.name || ''};;;;`,
+                        `ORG;CHARSET=UTF-8:한화생명금융서비스`,
+                        `TITLE;CHARSET=UTF-8:${cardData.title || ''}`,
+                        `TEL;TYPE=CELL,VOICE:${cardData.phone || ''}`,
+                        `TEL;TYPE=FAX:${cardData.fax || ''}`,
+                        `EMAIL;TYPE=WORK,INTERNET:${cardData.email || ''}`,
+                        `ADR;TYPE=WORK;CHARSET=UTF-8:;;${cardData.address || ''};;;;`,
+                        `NOTE;CHARSET=UTF-8:${cardData.engName || ''}`,
+                        'END:VCARD'
+                    ].join('\r\n');
+
+                    const blob = new Blob([vcardLines], { type: 'text/vcard;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    const safeName = (cardData.name || '임직원').trim().replace(/[\\/:*?"<>|]/g, '');
+                    link.href = url;
+                    link.download = `${safeName}_한화생명금융서비스.vcf`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(url);
+                    showToast('연락처 파일(.vcf)이 저장되었습니다.');
+                } catch (err) {
+                    console.error(err);
+                    showToast('연락처 저장 중 오류가 발생했습니다.');
+                }
+            }
+
+            async function saveAsImage(format) {
+                const isJpg = format === 'jpg';
+                const btn = isJpg ? els.btnSaveJpg : els.btnSavePng;
+                const originalHtml = btn.innerHTML;
+
+                try {
+                    btn.disabled = true;
+                    btn.textContent = isJpg ? 'JPG 생성 중...' : 'PNG 생성 중...';
+
+                    const canvas = await html2canvas(els.businessCard, {
+                        scale: 3,
+                        useCORS: true,
+                        backgroundColor: isJpg ? '#ffffff' : null,
+                        logging: false,
+                        onclone: (clonedDoc) => {
+                            if (isJpg) {
+                                const clonedCard = clonedDoc.getElementById('business-card');
+                                if (clonedCard) {
+                                    // JPG 투명 모서리 검정 깨짐 방지
+                                    clonedCard.style.borderRadius = '0px';
+                                    clonedCard.style.boxShadow = 'none';
+                                }
+                            }
+                        }
+                    });
+
+                    const safeName = (cardData.name || '임직원').trim().replace(/[\\/:*?"<>|]/g, '');
+                    const link = document.createElement('a');
+                    link.download = `${safeName}_한화생명금융서비스_명함.${isJpg ? 'jpg' : 'png'}`;
+                    link.href = isJpg
+                        ? canvas.toDataURL('image/jpeg', 0.95)
+                        : canvas.toDataURL('image/png', 1.0);
+                    link.click();
+                    showToast(isJpg ? '고해상도 JPG 명함이 저장되었습니다.' : '고해상도 PNG 명함이 저장되었습니다.');
+                } catch (err) {
+                    console.error(err);
+                    showToast('이미지 저장 중 오류가 발생했습니다.');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = originalHtml;
+                }
+            }
+
+            function copyShareLink() {
+                const encoded = encodeCardData(cardData);
+                if (!encoded) {
+                    showToast('링크 생성에 실패했습니다.');
+                    return;
+                }
+                const baseUrl = window.location.href.split('#')[0];
+                const shareUrl = `${baseUrl}#card=${encoded}`;
+                copyToClipboard(shareUrl, '내 모바일 명함 링크가 복사되었습니다! 카카오톡 등에 붙여넣기 하세요.');
+            }
+
+            function copyMakerLink() {
+                const baseUrl = window.location.href.split('#')[0];
+                copyToClipboard(baseUrl, '제작기 주소가 복사되었습니다! 동료들에게 공유해 보세요.');
+            }
+
+            // =========================================================
+            // 6. 이벤트 바인딩 및 초기화
+            // =========================================================
+            function bindEvents() {
+                Object.keys(els.inputs).forEach(key => {
+                    const input = els.inputs[key];
+                    input.addEventListener('input', (e) => {
+                        let val = e.target.value;
+                        if (key === 'phone' || key === 'fax') {
+                            val = formatPhoneNumber(val);
+                            e.target.value = val;
+                        }
+                        cardData[key] = val;
+                        renderAll();
+                        saveToStorage();
+                    });
+                });
+
+                els.themeOptions.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        cardData.theme = btn.dataset.theme;
+                        renderAll();
+                        saveToStorage();
+                    });
+                });
+
+                els.logoStyleOptions.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        cardData.logoStyle = btn.dataset.logoStyle;
+                        renderAll();
+                        saveToStorage();
+                    });
+                });
+
+                // 커스텀 로고 업로드
+                els.inputLogo.addEventListener('change', (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                        els.customLogoImg.src = ev.target.result;
+                        els.defaultLogoBox.classList.add('hidden');
+                        els.customLogoBox.classList.remove('hidden');
+                        els.customLogoControls.classList.remove('hidden');
+                        els.logoUploadLabel.textContent = file.name;
+                        showToast('커스텀 로고 이미지가 적용되었습니다.');
+                    };
+                    reader.readAsDataURL(file);
+                });
+
+                // 커스텀 로고 높이 조절
+                els.inputLogoHeight.addEventListener('input', (e) => {
+                    const h = e.target.value;
+                    els.logoHeightVal.textContent = h;
+                    els.customLogoImg.style.height = `${h}px`;
+                });
+
+                // 커스텀 로고 화이트 반전
+                els.inputLogoInvert.addEventListener('change', (e) => {
+                    els.customLogoImg.classList.toggle('logo-invert-white', e.target.checked);
+                });
+
+                // 기본 SVG 로고 복원
+                els.btnResetLogo.addEventListener('click', () => {
+                    els.inputLogo.value = '';
+                    els.customLogoImg.src = '';
+                    els.customLogoImg.style.height = '36px';
+                    els.customLogoImg.classList.remove('logo-invert-white');
+                    els.inputLogoHeight.value = 36;
+                    els.logoHeightVal.textContent = '36';
+                    els.inputLogoInvert.checked = false;
+                    els.customLogoBox.classList.add('hidden');
+                    els.customLogoControls.classList.add('hidden');
+                    els.defaultLogoBox.classList.remove('hidden');
+                    els.logoUploadLabel.textContent = 'PNG / SVG / JPG 로고 파일 선택';
+                    showToast('기본 한화생명금융서비스 CI 로고로 복원되었습니다.');
+                });
+
+                // 명함 항목 클릭 복사
+                document.querySelectorAll('.copy-item').forEach(item => {
+                    item.addEventListener('click', () => {
+                        const target = item.dataset.copyTarget;
+                        const text = cardData[target];
+                        if (text) {
+                            const labels = { phone: '연락처', fax: '모바일팩스', email: '이메일', address: '회사주소' };
+                            copyToClipboard(text, `${labels[target]}가 복사되었습니다.`);
+                        }
+                    });
+                });
+
+                els.btnReset.addEventListener('click', () => {
+                    cardData = { ...DEFAULT_DATA };
+                    saveToStorage();
+                    renderAll();
+                    showToast('입력 내용이 기본값으로 초기화되었습니다.');
+                });
+
+                els.btnShareMaker.addEventListener('click', copyMakerLink);
+                els.btnPreviewMode.addEventListener('click', () => {
+                    setViewerMode(true);
+                    showToast('고객에게 보여지는 화면입니다.');
+                });
+
+                els.btnSaveJpg.addEventListener('click', () => saveAsImage('jpg'));
+                els.btnSavePng.addEventListener('click', () => saveAsImage('png'));
+                els.btnCopyLink.addEventListener('click', copyShareLink);
+                els.btnSaveVcf.addEventListener('click', downloadVCard);
+                els.actionVcf.addEventListener('click', downloadVCard);
+
+                els.btnSwitchEditor.addEventListener('click', () => {
+                    history.replaceState(null, '', window.location.pathname + window.location.search);
+                    setViewerMode(false);
+                    showToast('명함 편집 모드로 전환되었습니다.');
+                });
+            }
+
+            function init() {
+                // 정밀 트라이서클 SVG 초기 렌더링
+                renderTriCircleSVG(els.headerTriCircle, 'official');
+                renderTriCircleSVG(els.watermarkTriCircle, 'white');
+
+                bindEvents();
+
+                // URL 해시에서 공유 데이터 복원 (#card= 또는 #c= 호환)
+                const hash = window.location.hash;
+                if (hash && (hash.startsWith('#card=') || hash.startsWith('#c='))) {
+                    const encoded = hash.startsWith('#card=') ? hash.slice(6) : hash.slice(3);
+                    const decoded = decodeCardData(encoded);
+                    if (decoded) {
+                        cardData = { ...DEFAULT_DATA, ...decoded };
+                        renderAll();
+                        setViewerMode(true);
+                        return;
+                    }
+                }
+
+                // 일반 접속 시 localStorage 복원
+                try {
+                    const saved = localStorage.getItem(STORAGE_KEY);
+                    if (saved) {
+                        cardData = { ...DEFAULT_DATA, ...JSON.parse(saved) };
+                    }
+                } catch (e) {
+                    // 무시
+                }
+
+                renderAll();
+                setViewerMode(false);
+            }
+
+            window.addEventListener('DOMContentLoaded', init);
+        })();
+    </script>
+</body>
+</html>
+```
